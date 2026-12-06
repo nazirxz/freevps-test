@@ -6,7 +6,7 @@ from diffusers import FluxPipeline
 print("Loading FLUX.1-dev ...")
 dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
 pipe = FluxPipeline.from_pretrained(
-    "black-forest-labs/FLUX.1-dev",
+    "black-forest-labs/FLUX.1-schnell",
     torch_dtype=dtype,
 )
 pipe.enable_model_cpu_offload()
@@ -32,8 +32,8 @@ demo = gr.Interface(
         gr.Textbox(label="Prompt", lines=3),
         gr.Slider(512, 2048, value=1024, step=64, label="Width"),
         gr.Slider(512, 2048, value=1024, step=64, label="Height"),
-        gr.Slider(10, 50, value=28, step=1, label="Steps"),
-        gr.Slider(1.0, 10.0, value=3.5, label="Guidance"),
+        gr.Slider(10, 50, value=4, step=1, label="Steps"),
+        gr.Slider(1.0, 10.0, value=0.0, label="Guidance"),
         gr.Number(value=-1, label="Seed (-1 = random)"),
     ],
     outputs=[gr.Image(type="pil", label="Image"), gr.Number(label="Seed used")],
