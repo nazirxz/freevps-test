@@ -18,7 +18,7 @@ print("Model ready.")
 
 print("Loading NoobAI-XL (fictional NSFW) ...")
 sdxl = StableDiffusionXLPipeline.from_pretrained(
-    "ShinoharaHare/WAI-NSFW-illustrious-SDXL-V14.0-V-Prediction",
+    "John6666/wai-nsfw-illustrious-v70-sdxl",
     torch_dtype=torch.float16,
 )
 sdxl.enable_model_cpu_offload()
