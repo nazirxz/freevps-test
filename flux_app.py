@@ -3,11 +3,29 @@ import torch
 import random
 from diffusers import FluxPipeline, FluxImg2ImgPipeline
 
+from diffusers import FluxTransformer2DModel
+from transformers import T5EncoderModel, BitsAndBytesConfig
+
 print("Loading FLUX.1 ...")
 dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+quant = BitsAndBytesConfig(load_in_8bit=True)
+txt = T5EncoderModel.from_pretrained(
+    "black-forest-labs/FLUX.1-schnell",
+    subfolder="text_encoder_2",
+    torch_dtype=dtype,
+    quantization_config=quant,
+)
+tr = FluxTransformer2DModel.from_pretrained(
+    "black-forest-labs/FLUX.1-schnell",
+    subfolder="transformer",
+    torch_dtype=dtype,
+    quantization_config=quant,
+)
 pipe = FluxPipeline.from_pretrained(
     "black-forest-labs/FLUX.1-schnell",
     torch_dtype=dtype,
+    text_encoder_2=txt,
+    transformer=tr,
 )
 pipe.enable_model_cpu_offload()
 print("t2i ready")
