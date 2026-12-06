@@ -4,9 +4,10 @@ import random
 from diffusers import FluxPipeline
 
 print("Loading FLUX.1-dev ...")
+dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
 pipe = FluxPipeline.from_pretrained(
     "black-forest-labs/FLUX.1-dev",
-    torch_dtype=torch.bfloat16,
+    torch_dtype=dtype,
 )
 pipe.enable_model_cpu_offload()
 print("Model ready.")
