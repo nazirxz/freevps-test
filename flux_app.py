@@ -40,4 +40,5 @@ demo = gr.Interface(
     title="FLUX.1-dev on Colab (G4 / RTX PRO 6000)",
 )
 
-demo.launch(share=True, debug=False)
+url = demo.launch(share=True, prevent_thread_lock=True)
+print("SHARE_URL:", url)
