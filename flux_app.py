@@ -1,7 +1,7 @@
 import gradio as gr
 import torch
 import random
-from diffusers import FluxPipeline, FluxImg2ImgPipeline, StableDiffusionXLPipeline
+from diffusers import FluxPipeline, FluxImg2ImgPipeline, StableDiffusionXLPipeline, StableDiffusionXLImg2ImgPipeline
 
 print("Loading FLUX.1-schnell ...")
 dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
@@ -23,6 +23,10 @@ sdxl = StableDiffusionXLPipeline.from_pretrained(
 )
 sdxl.enable_model_cpu_offload()
 print("NSFW model ready.")
+
+sdxl_img2img = StableDiffusionXLImg2ImgPipeline.from_pipe(sdxl)
+sdxl_img2img.enable_model_cpu_offload()
+print("NSFW img2img ready.")
 
 
 def txt2img(prompt, width, height, steps, guidance, seed):
@@ -73,6 +77,22 @@ def nsfw_gen(prompt, negative, width, height, steps, cfg, seed):
     return image, seed
 
 
+def nsfw_edit(image, prompt, negative, strength, steps, cfg, seed):
+    if seed < 0:
+        seed = random.randint(0, 2**31 - 1)
+    gen = torch.Generator("cpu").manual_seed(seed)
+    image = sdxl_img2img(
+        prompt=prompt,
+        negative_prompt=negative or None,
+        image=image.convert("RGB"),
+        strength=float(strength),
+        num_inference_steps=int(steps),
+        guidance_scale=float(cfg),
+        generator=gen,
+    ).images[0]
+    return image, seed
+
+
 with gr.Blocks(title="FLUX.1 on Colab") as demo:
     gr.Markdown("# FLUX.1-schnell on Colab\nCreate from text, or upload a reference image and edit it.")
     with gr.Tab("Text to Image"):
@@ -114,10 +134,25 @@ with gr.Blocks(title="FLUX.1 on Colab") as demo:
                     nseed = gr.Number(value=-1, label="Seed (-1 = random)")
                 nbtn = gr.Button("Generate")
             nout = gr.Image(type="pil", label="Image")
+    with gr.Tab("NSFW Edit (reference)"):
+        gr.Markdown("Fictional/AI images only. Strength: 0.3 subtle → 0.8 total redraw (explicit works best ≥0.6).")
+        with gr.Row():
+            with gr.Column():
+                eref = gr.Image(type="pil", label="Reference (fictional image)")
+                eprompt = gr.Textbox(label="Edit prompt", lines=2, value="nude, explicit, masterpiece, best quality, detailed")
+                eneg = gr.Textbox(label="Negative", lines=1, value="worst quality, low quality, bad anatomy, watermark")
+                with gr.Row():
+                    estr = gr.Slider(0.1, 0.95, value=0.7, step=0.05, label="Strength")
+                    est2 = gr.Slider(10, 60, value=30, step=1, label="Steps")
+                    ecfg = gr.Slider(1.0, 12.0, value=6.0, step=0.5, label="CFG")
+                    eseed2 = gr.Number(value=-1, label="Seed (-1 = random)")
+                ebtn2 = gr.Button("Edit (NSFW)")
+            eout2 = gr.Image(type="pil", label="Result")
     tseed_out = gr.Number(visible=False)
     tbtn.click(txt2img, [tp, tw, th, ts, tg, tseed], [tout, tseed_out])
     ebtn.click(edit_img, [ref, ep, est, est_steps, eseed], [eout, tseed_out])
     nbtn.click(nsfw_gen, [np_, nneg, nw, nh, nsteps, ncfg, nseed], [nout, tseed_out])
+    ebtn2.click(nsfw_edit, [eref, eprompt, eneg, estr, est2, ecfg, eseed2], [eout2, tseed_out])
 
 url = demo.launch(share=True, prevent_thread_lock=True)
 print("SHARE_URL:", url)
