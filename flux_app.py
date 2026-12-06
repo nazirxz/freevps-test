@@ -3,43 +3,43 @@ import torch
 import random
 from diffusers import FluxPipeline, FluxImg2ImgPipeline
 
-from diffusers import FluxTransformer2DModel
-from transformers import T5EncoderModel, BitsAndBytesConfig
-
-print("Loading FLUX.1 ...")
+print("Loading FLUX.1-schnell ...")
 dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-quant = BitsAndBytesConfig(load_in_8bit=True)
-txt = T5EncoderModel.from_pretrained(
-    "black-forest-labs/FLUX.1-schnell",
-    subfolder="text_encoder_2",
-    torch_dtype=dtype,
-    quantization_config=quant,
-)
-tr = FluxTransformer2DModel.from_pretrained(
-    "black-forest-labs/FLUX.1-schnell",
-    subfolder="transformer",
-    torch_dtype=dtype,
-    quantization_config=quant,
-)
 pipe = FluxPipeline.from_pretrained(
     "black-forest-labs/FLUX.1-schnell",
     torch_dtype=dtype,
-    text_encoder_2=txt,
-    transformer=tr,
 )
 pipe.enable_model_cpu_offload()
-print("t2i ready")
-
-img2img = FluxImg2ImgPipeline.from_pipe(pipe)
-img2img.enable_model_cpu_offload()
 print("Model ready.")
+
+modes = {}
+
+
+def as_t2i():
+    global pipe
+    pipe = FluxPipeline.from_pipe(pipe) if isinstance(pipe, FluxImg2ImgPipeline) else pipe
+    if not isinstance(pipe, FluxPipeline):
+        pipe.__class__ = FluxPipeline
+    pipe.enable_model_cpu_offload()
+    return pipe
+
+
+def as_img2img():
+    global pipe
+    if isinstance(pipe, FluxImg2ImgPipeline):
+        pipe.enable_model_cpu_offload()
+        return pipe
+    pipe.__class__ = FluxImg2ImgPipeline
+    pipe.enable_model_cpu_offload()
+    return pipe
 
 
 def txt2img(prompt, width, height, steps, guidance, seed):
     if seed < 0:
         seed = random.randint(0, 2**31 - 1)
+    p = as_t2i()
     gen = torch.Generator("cpu").manual_seed(seed)
-    image = pipe(
+    image = p(
         prompt=prompt,
         width=int(width),
         height=int(height),
@@ -53,8 +53,9 @@ def txt2img(prompt, width, height, steps, guidance, seed):
 def edit_img(image, prompt, strength, steps, seed):
     if seed < 0:
         seed = random.randint(0, 2**31 - 1)
+    p = as_img2img()
     gen = torch.Generator("cpu").manual_seed(seed)
-    out = img2img(
+    out = p(
         prompt=prompt,
         image=image.convert("RGB"),
         strength=float(strength),
