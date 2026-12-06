@@ -10,34 +10,17 @@ pipe = FluxPipeline.from_pretrained(
     torch_dtype=dtype,
 )
 pipe.enable_model_cpu_offload()
+print("t2i ready")
+
+img2img = FluxImg2ImgPipeline.from_pipe(pipe)
+img2img.enable_model_cpu_offload()
 print("Model ready.")
-
-modes = {}
-
-
-def as_t2i():
-    global pipe
-    pipe = FluxPipeline.from_pipe(pipe) if isinstance(pipe, FluxImg2ImgPipeline) else pipe
-    if not isinstance(pipe, FluxPipeline):
-        pipe.__class__ = FluxPipeline
-    pipe.enable_model_cpu_offload()
-    return pipe
-
-
-def as_img2img():
-    global pipe
-    if isinstance(pipe, FluxImg2ImgPipeline):
-        pipe.enable_model_cpu_offload()
-        return pipe
-    pipe.__class__ = FluxImg2ImgPipeline
-    pipe.enable_model_cpu_offload()
-    return pipe
 
 
 def txt2img(prompt, width, height, steps, guidance, seed):
     if seed < 0:
         seed = random.randint(0, 2**31 - 1)
-    p = as_t2i()
+    p = pipe
     gen = torch.Generator("cpu").manual_seed(seed)
     image = p(
         prompt=prompt,
@@ -53,7 +36,7 @@ def txt2img(prompt, width, height, steps, guidance, seed):
 def edit_img(image, prompt, strength, steps, seed):
     if seed < 0:
         seed = random.randint(0, 2**31 - 1)
-    p = as_img2img()
+    p = img2img
     gen = torch.Generator("cpu").manual_seed(seed)
     out = p(
         prompt=prompt,
